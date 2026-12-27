@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050b16">
+<title>ELI - Asistente Personal</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at center, #102b43, #030711 75%);
+  color: #dffaff;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+  text-align: center;
+}
+
+header {
+  padding: 25px 10px;
+  letter-spacing: 6px;
+  color: #42eaff;
+  font-size: 30px;
+  font-weight: bold;
+  text-shadow: 0 0 15px #00cfff;
+}
+
+.status {
+  color: #8baebd;
+  font-size: 13px;
+  letter-spacing: 2px;
+}
+
+.orb {
+  width: 210px;
+  height: 210px;
+  margin: 55px auto 25px;
+  border-radius: 50%;
+  border: 3px solid #24dfff;
+  box-shadow: 0 0 25px #00cfff,
+              inset 0 0 35px #008bff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  background: radial-gradient(circle, #123b59, #06101d);
+}
+
+.orb::before,
+.orb::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid #22cfff;
+  inset: -15px;
+  animation: spin 8s linear infinite;
+}
+
+.orb::after {
+  inset: -30px;
+  border-style: dashed;
+  animation-direction: reverse;
+  animation-duration: 15s;
+}
+
+.orb span {
+  font-size: 55px;
+  color: #5ceaff;
+  text-shadow: 0 0 20px #00dfff;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.listening {
+  animation: pulse 1s infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    box-shadow: 0 0 55px #00eaff,
+                inset 0 0 50px #00cfff;
+  }
+}
+
+#status {
+  margin: 25px 0;
+  color: #42eaff;
+  letter-spacing: 2px;
+}
+
+button {
+  background: #06314a;
+  color: #55eaff;
+  border: 1px solid #16d9ff;
+  border-radius: 30px;
+  padding: 14px 25px;
+  margin: 8px;
+  font-size: 15px;
+  cursor: pointer;
+  box-shadow: 0 0 12px #007ca0;
+}
+
+button:active {
+  background: #087c9e;
+}
+
+input {
+  width: 75%;
+  max-width: 420px;
+  padding: 15px;
+  background: #081522;
+  border: 1px solid #18cfff;
+  border-radius: 25px;
+  color: white;
+  outline: none;
+}
+
+.chat {
+  width: 90%;
+  max-width: 550px;
+  margin: 25px auto;
+  padding: 15px;
+  background: #071522cc;
+  border: 1px solid #14516a;
+  border-radius: 15px;
+  min-height: 100px;
+  text-align: left;
+}
+
+.message {
+  margin: 12px 0;
+  line-height: 1.5;
+}
+
+.user {
+  color: #ffffff;
+}
+
+.eli {
+  color: #47eaff;
+}
+
+footer {
+  padding: 25px;
+  color: #638b9b;
+  font-size: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<header> E L I </header>
+
+<div class="status">PERSONAL AI SYSTEM</div>
+
+<div class="orb" id="orb">
+  <span>◉</span>
+</div>
+
+<div id="status">SISTEMA EN ESPERA</div>
+
+<button onclick="startListening()">🎙 HABLAR CON ELI</button>
+<button onclick="stopListening()">DETENER</button>
+
+<div style="margin-top:25px">
+  <input id="command"
+  placeholder="Escribe una orden para ELI..."
+  onkeydown="if(event.key==='Enter') sendCommand()">
+  <button onclick="sendCommand()">ENVIAR</button>
+</div>
+
+<div class="chat" id="chat">
+  <div class="message eli">
+    ELI: Hola, soy ELI. Estoy lista para ayudarte.
+  </div>
+</div>
+
+<footer>
+  ELI PERSONAL ASSISTANT · VERSION 1.0
+</footer>
+
+<script>
+const statusText = document.getElementById("status");
+const orb = document.getElementById("orb");
+const chat = document.getElementById("chat");
+
+let recognition;
+let listening = false;
+
+function addMessage(name, text, type) {
+  const div = document.createElement("div");
+  div.className = "message " + type;
+  div.textContent = name + ": " + text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function speak(text) {
+  speechSynthesis.cancel();
+
+  const message = new SpeechSynthesisUtterance(text);
+  message.lang = "es-MX";
+  message.rate = 0.95;
+  message.pitch = 1.05;
+
+  const voices = speechSynthesis.getVoices();
+  const spanish = voices.find(v => v.lang.startsWith("es-MX"))
+      || voices.find(v => v.lang.startsWith("es"));
+
+  if (spanish) message.voice = spanish;
+
+  speechSynthesis.speak(message);
+}
+
+function respond(text) {
+  addMessage("ELI", text, "eli");
+  speak(text);
+  statusText.textContent = "ELI RESPONDIENDO";
+  orb.classList.add("listening");
+
+  speechSynthesis.onend = () => {
+    statusText.textContent = "SISTEMA EN ESPERA";
+    orb.classList.remove("listening");
+  };
+}
+
+function processCommand(command) {
+  const text = command.toLowerCase().trim();
+
+  addMessage("TÚ", command, "user");
+
+  if (text.includes("hola")) {
+    respond("Hola. Qué gusto escucharte. ¿En qué puedo ayudarte?");
+  }
+
+  else if (text.includes("hora")) {
+    const time = new Date().toLocaleTimeString("es-MX");
+    respond("La hora actual es " + time);
+  }
+
+  else if (text.includes("fecha") || text.includes("día")) {
+    const date = new Date().toLocaleDateString("es-MX", {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric"
+    });
+    respond("Hoy es " + date);
+  }
+
+  else if (text.includes("cómo estás")) {
+    respond("Estoy funcionando correctamente. Lista para ayudarte.");
+  }
+
+  else if (text.includes("tu nombre")) {
+    respond("Mi nombre es ELI, tu asistente personal.");
+  }
+
+  else if (text.includes("busca") || text.includes("buscar")) {
+    const query = text.replace("busca", "").replace("buscar", "").trim();
+
+    if (query) {
+      respond("Voy a buscar esa información en internet.");
+      window.open(
+        "https://www.google.com/search?q=" + encodeURIComponent(query),
+        "_blank"
+      );
+    } else {
+      respond("Dime qué información quieres que busque.");
+    }
+  }
+
+  else if (text.includes("youtube")) {
+    respond("Abriendo YouTube.");
+    window.open("https://www.youtube.com", "_blank");
+  }
+
+  else if (text.includes("gracias")) {
+    respond("Siempre es un placer ayudarte.");
+  }
+
+  else if (text.includes("adiós") || text.includes("hasta luego")) {
+    respond("Hasta luego. Aquí estaré cuando me necesites.");
+  }
+
+  else {
+    respond("Todavía estoy aprendiendo. Por ahora puedo decirte la hora, la fecha y buscar en internet.");
+  }
+}
+
+function sendCommand() {
+  const input = document.getElementById("command");
+  const value = input.value.trim();
+
+  if (!value) return;
+
+  processCommand(value);
+  input.value = "";
+}
+
+function startListening() {
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    respond("Tu navegador no admite reconocimiento de voz. Prueba con Chrome en una computadora.");
+    return;
+  }
+
+  if (!recognition) {
+    recognition = new SpeechRecognition();
+    recognition.lang = "es-MX";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    recognition.onstart = () => {
+      listening = true;
+      statusText.textContent = "ELI TE ESTÁ ESCUCHANDO";
+      orb.classList.add("listening");
+    };
+
+    recognition.onresult = (event) => {
+      const command = event.results[0][0].transcript;
+      processCommand(command);
+    };
+
+    recognition.onerror = (event) => {
+      statusText.textContent = "ERROR: " + event.error;
+      orb.classList.remove("listening");
+    };
+
+    recognition.onend = () => {
+      listening = false;
+      if (!speechSynthesis.speaking) {
+        statusText.textContent = "SISTEMA EN ESPERA";
+        orb.classList.remove("listening");
+      }
+    };
+  }
+
+  if (!listening) {
+    recognition.start();
+  }
+}
+
+function stopListening() {
+  if (recognition && listening) {
+    recognition.stop();
+  }
+
+  speechSynthesis.cancel();
+  orb.classList.remove("listening");
+  statusText.textContent = "SISTEMA EN ESPERA";
+}
+
+speechSynthesis.getVoices();
+</script>
+
+</body>
+</html>
